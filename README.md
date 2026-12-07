@@ -1,0 +1,40 @@
+# Triply · Malang Trip
+
+Aplikasi catat talangan, pocket tiap anak, dan rekap pengeluaran trip Jatim Park (10–12 Des 2026).
+Cuma file statis: tanpa server, tanpa database, tanpa build.
+
+## Isi paket
+
+| File | Fungsi |
+| --- | --- |
+| `index.html` | Seluruh aplikasi |
+| `manifest.webmanifest` + `icon-*.png` | Biar bisa dipasang di layar utama HP seperti aplikasi |
+| `sw.js` | Simpan aplikasi di HP supaya tetap kebuka tanpa sinyal |
+| `.nojekyll` | Biar GitHub Pages menyajikan file apa adanya |
+| `render.yaml` | Pengaturan otomatis untuk Render |
+
+## Deploy ke GitHub Pages
+
+1. Buat repo baru (Public), misalnya `triply`.
+2. **Add file → Upload files**, seret semua isi folder ini (bukan folder-nya), lalu Commit.
+3. **Settings → Pages** → Source: *Deploy from a branch* → branch `main`, folder `/ (root)` → Save.
+4. Tunggu 1–2 menit, buka `https://<username>.github.io/triply/`.
+
+## Deploy ke Render
+
+1. Upload isi folder ini ke repo GitHub (langkah 1–2 di atas).
+2. Di render.com: **New → Blueprint**, pilih repo-nya. `render.yaml` sudah mengatur semuanya.
+   (Atau **New → Static Site**: Build Command kosong, Publish Directory `.`)
+3. Link-nya jadi `https://triply-xxxx.onrender.com`.
+
+## Pasang di HP
+
+Buka link di Chrome → menu ⋮ → **Tambahkan ke layar utama** (iPhone: Safari → Share → *Add to Home Screen*).
+
+## Tentang data
+
+- Aplikasi mulai kosong: 7 anggota (Nadia, Rai, Sheila, Dea, Ara, Aisyah, Alifia) dengan budget Rp500.000, tanpa transaksi. Saat pertama dibuka, tiap orang pilih namanya sendiri.
+
+- Data tersimpan di browser HP masing-masing (localStorage). Tiap anak yang buka link punya catatan sendiri, tidak saling terlihat.
+- Hapus cache/data browser = data hilang. Rutin tekan **Info → Unduh backup** atau ekspor CSV di tab **Rekap**.
+- Pindah data dari versi lain: **Info → Salin data** di versi lama, lalu tempel di **Info → Pulihkan** di versi baru.

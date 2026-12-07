@@ -1,0 +1,15 @@
+{
+  "name": "Triply · Malang Trip",
+  "short_name": "Triply",
+  "description": "Catat talangan, pocket tiap anak, dan rekap pengeluaran trip.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3eeff",
+  "theme_color": "#5f7d2b",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
