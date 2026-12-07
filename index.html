@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#43a631">
+<script src="firebase-config.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -114,7 +115,7 @@ button{transition:transform .12s}button:active{transform:scale(.95)}
   <g class="bob b3"><use href="#g3" x="200" y="152" width="56" height="76" style="--shirt:#ff8a1f;--hj:#c9a3d9"/></g>
   <g class="bird"><path d="M60 112q6-6 12 0q6-6 12 0" fill="none" stroke="#24305e" stroke-width="2.2" stroke-linecap="round"/></g>
  </svg>
- <div class="hi"><h1 id="hello">Halo!</h1><p id="hsub">Trip Malang · 10–12 Des</p></div>
+ <div class="hi"><h1 id="hello">Halo!</h1><p id="hsub">Trip Malang · 10–12 Des</p><p class="sync" id="syncH" style="margin:4px 0 0;color:#2b5d8c"></p></div>
  <button class="ib" data-view="info" aria-label="Info trip"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10H3zM9 21v-6h6v6"/></svg></button>
 </header>
 <div id="top" class="topbar" hidden></div>
@@ -386,8 +387,38 @@ const fullKid=id=>`<svg viewBox="0 0 60 80" aria-hidden="true"><use href="#g${lo
 
 // ===== simpan: HP + akun =====
 let db=null,saveT=null,writing=false,again=false;
-const setSync=t=>{const el=$('#syncT');if(el)el.textContent=t;sync=t};let sync='Tersimpan di HP ini';
-function persist(){S.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(push,700)}
+const setSync=t=>{sync=t;['#syncT','#syncH'].forEach(q=>{const el=$(q);if(el)el.textContent=(q==='#syncH'?'● ':'')+t})};let sync='Tersimpan di HP ini';
+function persist(){S.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(push,700);clearTimeout(fsT);fsT=setTimeout(fsSync,500)}
+// ===== sinkron Firebase (semua HP lihat data yang sama) =====
+const FB=window.TRIPLY_FIREBASE,TRIP=window.TRIPLY_TRIP||'malang-2026';
+let fs=null,fsT=null,pendR=false;
+const J=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,kk)=>(o[kk]=v[kk],o),{}):v);
+const clean=x=>JSON.parse(JSON.stringify(x));
+const metaOf=o=>({members:o.members,round:o.round,info:o.info,done:o.done,pack:o.pack});
+const mapOf=a=>Object.fromEntries(a.map(x=>[x.id,x]));
+let B={tx:{},pays:{},meta:null};try{const b=JSON.parse(localStorage.getItem(KEY+'-base')||'null');if(b)B=b}catch(e){}
+const saveB=()=>{try{localStorage.setItem(KEY+'-base',JSON.stringify(B))}catch(e){}};
+const fsErr=e=>{setSync('Gagal sinkron, cek aturan Firestore');try{console.warn(e)}catch(x){}};
+function fsSync(){if(!fs)return;const root=fs.collection('trips').doc(TRIP);
+ ['tx','pays'].forEach(k=>{const L=mapOf(S[k]);new Set([...Object.keys(L),...Object.keys(B[k])]).forEach(id=>{if(J(L[id])===J(B[k][id]))return;
+  if(L[id]){root.collection(k).doc(id).set(clean(L[id])).catch(fsErr);B[k][id]=clean(L[id])}else{root.collection(k).doc(id).delete().catch(fsErr);delete B[k][id]}})});
+ const m=metaOf(S);if(J(m)!==J(B.meta)){root.set(clean(m)).catch(fsErr);B.meta=clean(m)}saveB()}
+function onRemote(k,R){const L=mapOf(S[k]),out={};
+ new Set([...Object.keys(L),...Object.keys(B[k]),...Object.keys(R)]).forEach(id=>{if(J(L[id])!==J(B[k][id])){if(L[id])out[id]=L[id]}else if(R[id])out[id]=R[id]});
+ B[k]=clean(R);S[k]=Object.values(out);if(k==='pays')S.pays.sort((a,c)=>(a.ts||0)-(c.ts||0));afterRemote()}
+function onRemoteMeta(R){if(J(metaOf(S))===J(B.meta)&&R)Object.assign(S,R);B.meta=R?clean(R):null;afterRemote()}
+function afterRemote(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}fsSync();const a=document.activeElement;
+ if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!a.closest('.sheet')){pendR=true;return}render()}
+document.addEventListener('focusout',()=>{if(pendR){pendR=false;setTimeout(render,0)}});
+const loadJs=src=>new Promise((ok,no)=>{const x=document.createElement('script');x.src=src;x.onload=ok;x.onerror=no;document.head.append(x)});
+const fsStat=m=>setSync(m.fromCache?'Offline · nanti tersinkron':m.hasPendingWrites?'Menyimpan…':'Online · tersinkron ke semua HP');
+(async()=>{if(!FB||window.claude?.use)return;setSync('Menyambung…');
+ try{if(!window.firebase?.firestore){await loadJs('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');await loadJs('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js')}
+  if(!firebase.apps.length)firebase.initializeApp(FB);const f=firebase.firestore();try{await f.enablePersistence({synchronizeTabs:true})}catch(e){}
+  fs=f;const root=fs.collection('trips').doc(TRIP);const o={includeMetadataChanges:true};
+  root.onSnapshot(o,d=>{onRemoteMeta(d.exists?d.data():null);fsStat(d.metadata)},fsErr);
+  ['tx','pays'].forEach(k=>root.collection(k).onSnapshot(o,q=>{const R={};q.forEach(d=>{R[d.id]=d.data()});onRemote(k,R);fsStat(q.metadata)},fsErr))}
+ catch(e){setSync('Offline · data di HP ini dulu')}})();
 function save(){persist();render()}
 async function push(){if(!db)return;if(writing){again=true;return}writing=true;
  try{await db.doc(DOC).set({json:JSON.stringify(S),ts:S.ts});setSync('Tersimpan di akun')}catch(e){setSync('Tersimpan di HP ini')}
@@ -562,7 +593,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(d.jajan)openTx({payer:d.jajan,who:[d.jajan],cat:'jajan',title:'Jajan'});
  else if(d.edit){const x=S.tx.find(y=>y.id===d.edit);openTx({id:x.id,title:x.title,amount:x.amount,cat:x.cat,day:x.day,time:x.time,payer:x.payer,who:Object.keys(x.parts),split:x.split,cus:x.split==='custom'?{...x.parts}:{},method:x.method,note:x.note||''})}
  else if(d.del){const i=S.tx.findIndex(y=>y.id===d.del);const x=S.tx[i];S.tx.splice(i,1);save();toast('Dihapus: '+x.title,()=>{S.tx.splice(i,0,x);save()})}
- else if(d.settle!==undefined){const s=settlements()[+d.settle];S.pays.push({id:uid(),from:s.from,to:s.to,amount:s.amount,method:'Transfer bank',when:DAYS.find(x=>x.k===day).n+' '+hm()});save();toast(nm(s.from)+' lunas '+rp(s.amount));confetti()}
+ else if(d.settle!==undefined){const s=settlements()[+d.settle];S.pays.push({id:uid(),ts:Date.now(),from:s.from,to:s.to,amount:s.amount,method:'Transfer bank',when:DAYS.find(x=>x.k===day).n+' '+hm()});save();toast(nm(s.from)+' lunas '+rp(s.amount));confetti()}
  else if(d.delpay){const i=S.pays.findIndex(y=>y.id===d.delpay);const x=S.pays[i];S.pays.splice(i,1);save();toast('Transfer dihapus',()=>{S.pays.splice(i,0,x);save()})}
  else if(t.id==='addPay')openPay();
  else if(d.pfrom){P.from=d.pfrom;drawPay()}else if(d.pto){P.to=d.pto;drawPay()}
@@ -574,7 +605,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(t.id==='dlJson')saveFile('triply-backup-'+tk+'.json',JSON.stringify(S,null,1));
  else if(d.csv)exportCsv(d.csv);
  else if(t.id==='imp'){try{const o=JSON.parse($('#impTxt').value);if(!Array.isArray(o.members)||!Array.isArray(o.tx))throw 0;ask('Ganti semua data dengan backup ini?',()=>{S=Object.assign(fresh(),o);$('#impTxt').value='';save();toast('Data dipulihkan')})}catch(x){toast('Data backup tidak valid')}}
- else if(t.id==='rst')ask('Hapus semua transaksi, transfer, dan catatan?',()=>{const keep=S.members,m0=S.me;S=fresh();S.members=keep;S.me=m0;save();toast('Data direset')});
+ else if(t.id==='rst')ask(FB?'Hapus semua transaksi, transfer, dan catatan untuk SEMUA anggota?':'Hapus semua transaksi, transfer, dan catatan?',()=>{const keep=S.members,m0=S.me;S=fresh();S.members=keep;S.me=m0;save();toast('Data direset')});
  else if(t.id==='cfYes'){$('#cfSheet').hidden=true;cfFn&&cfFn()}else if(t.id==='cfNo')$('#cfSheet').hidden=true;
 });
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
@@ -596,7 +627,7 @@ $('#txForm').addEventListener('submit',e=>{e.preventDefault();const amt=num($('#
 let P=null;function openPay(){const st=settlements();const f=st[0];P={from:f?.from||S.members.find(m=>m.id!==me())?.id,to:f?.to||me()};$('#pAmt').value=f?f.amount:'';drawPay();$('#paySheet').hidden=false}
 function drawPay(){const ch=(sel,attr)=>S.members.map(m=>`<button type="button" data-${attr}="${m.id}" aria-pressed="${m.id===sel}">${kid(m.id,30,30)}${esc(m.name)}</button>`).join('');$('#pFrom').innerHTML=ch(P.from,'pfrom');$('#pTo').innerHTML=ch(P.to,'pto')}
 $('#payForm').addEventListener('submit',e=>{e.preventDefault();const a=num($('#pAmt').value);if(!a||P.from===P.to){toast('Cek nominal dan nama');return}
- S.pays.push({id:uid(),from:P.from,to:P.to,amount:a,method:$('#pMet').value,when:DAYS.find(x=>x.k===day).n+' '+hm()});$('#paySheet').hidden=true;save();toast('Transfer tercatat');confetti()});
+ S.pays.push({id:uid(),ts:Date.now(),from:P.from,to:P.to,amount:a,method:$('#pMet').value,when:DAYS.find(x=>x.k===day).n+' '+hm()});$('#paySheet').hidden=true;save();toast('Transfer tercatat');confetti()});
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s&&s.id!=='pickSheet')s.hidden=true}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.sheet:not(#pickSheet)').forEach(s=>s.hidden=true)});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)){view=h;render()}});
